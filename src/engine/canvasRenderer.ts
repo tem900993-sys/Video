@@ -172,12 +172,15 @@ function drawIslamicDivider(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  halfWidth: number,
+  rawHalfWidth: number,
   color: string,
   style: DividerStyle,
-  s: number
+  s: number,
+  expandProgress = 1
 ) {
   if (style === 'none') return;
+  const eased = Math.max(0.08, Math.min(1, expandProgress));
+  const halfWidth = rawHalfWidth * eased;
   ctx.save();
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
@@ -243,7 +246,8 @@ function drawFrame(
   w: number,
   h: number,
   design: StudioDesignSettings,
-  s: number
+  s: number,
+  timeSec = 0
 ) {
   if (design.frameStyle === 'none') return;
   ctx.save();
@@ -326,6 +330,36 @@ function drawFrame(
     ctx.quadraticCurveTo(w - p2, archTop + 38 * s, w - p2, archShoulder + 8 * s);
     ctx.lineTo(w - p2, h - p2);
     ctx.closePath();
+    ctx.stroke();
+  }
+
+  // Subtle traveling golden shimmer along top & bottom frame borders
+  if (design.frameShimmer !== false && design.frameStyle !== 'corners') {
+    const cycle = (timeSec * 0.24) % 1;
+    const xPos = pad + (w - pad * 2) * cycle;
+    const span = Math.min(w, h) * 0.28;
+
+    const topGrad = ctx.createLinearGradient(xPos - span, pad, xPos + span, pad);
+    topGrad.addColorStop(0, 'transparent');
+    topGrad.addColorStop(0.5, 'rgba(255, 244, 200, 0.92)');
+    topGrad.addColorStop(1, 'transparent');
+    ctx.strokeStyle = topGrad;
+    ctx.lineWidth = 2.6 * s;
+    ctx.globalAlpha = design.frameOpacity * 0.75;
+    ctx.beginPath();
+    ctx.moveTo(Math.max(pad + 14 * s, xPos - span), pad);
+    ctx.lineTo(Math.min(w - pad - 14 * s, xPos + span), pad);
+    ctx.stroke();
+
+    const bxPos = w - xPos;
+    const botGrad = ctx.createLinearGradient(bxPos - span, h - pad, bxPos + span, h - pad);
+    botGrad.addColorStop(0, 'transparent');
+    botGrad.addColorStop(0.5, 'rgba(255, 244, 200, 0.85)');
+    botGrad.addColorStop(1, 'transparent');
+    ctx.strokeStyle = botGrad;
+    ctx.beginPath();
+    ctx.moveTo(Math.max(pad + 14 * s, bxPos - span), h - pad);
+    ctx.lineTo(Math.min(w - pad - 14 * s, bxPos + span), h - pad);
     ctx.stroke();
   }
 
@@ -1946,7 +1980,7 @@ export function renderStudioFrame({
   }
 
   // 6. Islamic Ornamental Frame
-  drawFrame(ctx, w, h, design, s);
+  drawFrame(ctx, w, h, design, s, timeSec);
 
   // 7. Cinema Bars
   if (design.cinemaBars) {
@@ -2184,6 +2218,10 @@ export function renderStudioFrame({
   if (showDividerLine) {
     ctx.save();
     ctx.globalAlpha = animAlpha;
+    const dividerExpand =
+      design.animateDivider !== false
+        ? Math.min(1, Math.max(0.08, timeSec / 1.1)) * (0.94 + Math.sin(timeSec * 1.4) * 0.06)
+        : 1;
     drawIslamicDivider(
       ctx,
       centerX,
@@ -2191,7 +2229,8 @@ export function renderStudioFrame({
       Math.min(design.dividerWidth * s, maxTextWidth * 0.45),
       design.dividerColor || design.accentColor,
       design.dividerStyle,
-      s
+      s,
+      dividerExpand
     );
     ctx.restore();
     cursorY += mDividerH;

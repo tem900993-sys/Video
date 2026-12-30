@@ -32,6 +32,7 @@ import {
   FRAME_STYLES,
   FREE_TEXT_TEMPLATES,
   PARTICLE_EFFECTS,
+  STUDIO_THEME_PRESETS,
   TEXT_ANIMATIONS,
   createCustomTextLayer,
 } from '../data/presets';
@@ -47,6 +48,7 @@ import {
   TextLayerStyle,
   WatermarkPosition,
 } from '../types/studio';
+import { CollapsibleSection } from './CollapsibleSection';
 import { LogoPanel } from './LogoPanel';
 import { OutroPanel } from './OutroPanel';
 import { EditableTextStyle, TextStyleControls } from './TextStyleControls';
@@ -62,6 +64,7 @@ interface DesignPanelProps {
   durationSec?: number;
   previewOutroMode?: boolean;
   onTogglePreviewOutro?: () => void;
+  onEnsureOutroPreview?: () => void;
   onExtendDuration?: (extraSec: number) => void;
   contentMode?: 'hadith' | 'freeText';
   freeTextValue?: string;
@@ -109,6 +112,7 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
   durationSec = 12,
   previewOutroMode = false,
   onTogglePreviewOutro,
+  onEnsureOutroPreview,
   onExtendDuration,
   contentMode = 'hadith',
   freeTextValue = '',
@@ -121,6 +125,7 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
   const [activeTab, setActiveTab] = useState<DesignTab>('texts');
   const [activeTextKey, setActiveTextKey] = useState<TextLayerKey>('hadith');
   const [localSelectedCustomId, setLocalSelectedCustomId] = useState<string | null>(null);
+  const [activeThemeId, setActiveThemeId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
@@ -418,35 +423,86 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
   const selectedCustom = design.customTexts.find((c) => c.id === selectedCustomId) || design.customTexts[0] || null;
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-      {/* Main Design Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[var(--bg-muted)] p-1">
-          {tabs.map((t) => (
+    <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 shadow-sm">
+      {/* One-Click Cohesive Theme Presets */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
+            <Palette className="h-3.5 w-3.5 text-[var(--gold)]" />
+            <span>قوالب تصميم جاهزة بنقرة واحدة</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveThemeId(null);
+              onResetDesign();
+            }}
+            className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--gold)] transition-colors whitespace-nowrap"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>استعادة الافتراضي</span>
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {STUDIO_THEME_PRESETS.map((theme) => {
+            const isSelected = activeThemeId === theme.id;
+            return (
+              <button
+                key={theme.id}
+                type="button"
+                title={theme.desc}
+                onClick={() => {
+                  setActiveThemeId(theme.id);
+                  onChange(theme.patch);
+                  onPlayPreview?.();
+                }}
+                className={`group flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition-all cursor-pointer ${
+                  isSelected
+                    ? 'border-[var(--gold)] bg-[var(--gold-soft)] shadow-sm'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--gold)]/60'
+                }`}
+              >
+                <div className="flex h-6 w-full overflow-hidden rounded-md border border-black/10">
+                  <span className="flex-1" style={{ backgroundColor: theme.swatchColors[0] }} />
+                  <span className="w-3" style={{ backgroundColor: theme.swatchColors[1] }} />
+                  <span className="w-3" style={{ backgroundColor: theme.swatchColors[2] }} />
+                </div>
+                <span className="text-[11px] font-bold text-[var(--text-primary)] leading-tight">
+                  {theme.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Prominent Main Design Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 border-y border-[var(--border-subtle)] py-3">
+        {tabs.map((t) => {
+          const isActive = activeTab === t.id;
+          return (
             <button
               key={t.id}
               type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                activeTab === t.id
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              onClick={() => {
+                setActiveTab(t.id);
+                if (t.id === 'outro') {
+                  onEnsureOutroPreview?.();
+                } else if (previewOutroMode) {
+                  onTogglePreviewOutro?.();
+                }
+              }}
+              className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                isActive
+                  ? 'border-[var(--gold)] bg-[var(--gold)] text-white dark:text-slate-950 shadow-sm'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--gold)]/60 hover:text-[var(--text-primary)]'
               }`}
             >
               {t.icon}
               <span>{t.label}</span>
             </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={onResetDesign}
-          className="flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--gold)] transition-colors whitespace-nowrap"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>استعادة الافتراضي</span>
-        </button>
+          );
+        })}
       </div>
 
       {/* TAB 1: Full Per-Layer Typography & Layout Control */}
@@ -1408,8 +1464,14 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
           logo={design.logo}
           durationSec={durationSec}
           previewOutroMode={previewOutroMode}
-          onChange={(patch) => onChange({ outro: { ...design.outro, ...patch } })}
-          onLogoChange={(patch) => onChange({ logo: { ...design.logo, ...patch } })}
+          onChange={(patch) => {
+            onEnsureOutroPreview?.();
+            onChange({ outro: { ...design.outro, ...patch } });
+          }}
+          onLogoChange={(patch) => {
+            onEnsureOutroPreview?.();
+            onChange({ logo: { ...design.logo, ...patch } });
+          }}
           onTogglePreviewOutro={() => onTogglePreviewOutro?.()}
           onExtendDuration={(extra) => onExtendDuration?.(extra)}
         />
@@ -1622,23 +1684,26 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
 
       {/* TAB 4: Effects, Filters & Ornamental Frames */}
       {activeTab === 'effects' && (
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-bold text-[var(--text-primary)]">
-                المؤثرات المتحركة (تظهر في المعاينة والتصدير)
-              </label>
-              {onPlayPreview && (
+        <div className="flex flex-col gap-3">
+          <CollapsibleSection
+            title="المؤثرات المتحركة"
+            subtitle="تظهر مباشرة في المعاينة وفي الفيديو المُصدَّر"
+            icon={<Sparkles className="h-3.5 w-3.5" />}
+            badge={`${PARTICLE_EFFECTS.length - 1} مؤثر`}
+            defaultOpen={true}
+            headerExtra={
+              onPlayPreview ? (
                 <button
                   type="button"
                   onClick={onPlayPreview}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--gold)]/60 bg-[var(--gold-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-primary)] transition-opacity hover:opacity-90"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--gold)]/60 bg-[var(--gold-soft)] px-2 py-1 text-[11px] font-bold text-[var(--text-primary)] transition-opacity hover:opacity-90"
                 >
                   <Play className="h-3 w-3 fill-current" />
-                  <span>تشغيل الحركة</span>
+                  <span>تشغيل</span>
                 </button>
-              )}
-            </div>
+              ) : undefined
+            }
+          >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {PARTICLE_EFFECTS.map((ef) => (
                 <button
@@ -1696,10 +1761,15 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
                 </div>
               </div>
             )}
-          </div>
+          </CollapsibleSection>
 
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-bold text-[var(--text-primary)]">فلاتر الألوان السينمائية</label>
+          <CollapsibleSection
+            title="فلاتر الألوان السينمائية"
+            subtitle="تلوين درامي أو روحاني متوازن للصورة والخلفية"
+            icon={<Palette className="h-3.5 w-3.5" />}
+            badge={`${COLOR_FILTERS.length - 1} فلاتر`}
+            defaultOpen={false}
+          >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {COLOR_FILTERS.map((fl) => (
                 <button
@@ -1716,14 +1786,14 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
                 </button>
               ))}
             </div>
-          </div>
+          </CollapsibleSection>
 
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-                <Frame className="h-3.5 w-3.5 text-[var(--gold)]" />
-                <span>الإطار الإسلامي المزخرف</span>
-              </div>
+          <CollapsibleSection
+            title="الإطار الإسلامي المزخرف والحركات"
+            subtitle="أنماط الإطارات، البريق المتحرك، الفاصل، وتأثيرات السينما"
+            icon={<Frame className="h-3.5 w-3.5" />}
+            defaultOpen={false}
+            headerExtra={
               <input
                 type="color"
                 value={design.frameColor}
@@ -1731,7 +1801,8 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
                 className="h-6 w-7 cursor-pointer border-0 bg-transparent"
                 title="لون الإطار"
               />
-            </div>
+            }
+          >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {FRAME_STYLES.map((fr) => (
                 <button
@@ -1767,9 +1838,32 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
                 />
               </div>
             )}
-          </div>
 
-          <div className="flex flex-wrap gap-5 pt-1 text-xs text-[var(--text-secondary)]">
+          <div className="flex flex-wrap gap-x-5 gap-y-2.5 pt-1 text-xs text-[var(--text-secondary)]">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={design.frameShimmer !== false}
+                onChange={(e) => {
+                  onChange({ frameShimmer: e.target.checked });
+                  if (e.target.checked) onPlayPreview?.();
+                }}
+                className="accent-[var(--gold)]"
+              />
+              <span>بريق ذهبي متحرك على الإطار</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={design.animateDivider !== false}
+                onChange={(e) => {
+                  onChange({ animateDivider: e.target.checked });
+                  if (e.target.checked) onPlayPreview?.();
+                }}
+                className="accent-[var(--gold)]"
+              />
+              <span>تمدد تدريجي متحرك للفاصل</span>
+            </label>
             <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
@@ -1798,6 +1892,7 @@ export const DesignPanel: React.FC<DesignPanelProps> = ({
               <span>ملمس حبيبات الفيلم (Film Grain)</span>
             </label>
           </div>
+          </CollapsibleSection>
         </div>
       )}
     </div>

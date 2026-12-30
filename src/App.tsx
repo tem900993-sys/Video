@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Columns2,
@@ -8,7 +9,9 @@ import {
   FolderOpen,
   Moon,
   Plus,
+  Redo2,
   Sun,
+  Undo2,
 } from 'lucide-react';
 import { AudioPanel } from './components/AudioPanel';
 import { DesignPanel, DesignTab } from './components/DesignPanel';
@@ -29,6 +32,7 @@ import {
   exportStudioVideo,
 } from './engine/videoExporter';
 import {
+  AspectRatio,
   AudioSettings,
   ExportSettings,
   ShiaBook,
@@ -119,8 +123,10 @@ export default function App() {
 
   const activeExcerpt = contentMode === 'freeText' ? null : selectedExcerpt;
 
-  // Studio Settings
+  // Studio Settings + Undo/Redo History
   const [design, setDesign] = useState<StudioDesignSettings>(DEFAULT_DESIGN_SETTINGS);
+  const [undoStack, setUndoStack] = useState<StudioDesignSettings[]>([]);
+  const [redoStack, setRedoStack] = useState<StudioDesignSettings[]>([]);
   const [audio, setAudio] = useState<AudioSettings>(DEFAULT_AUDIO_SETTINGS);
   const [exportSettings, setExportSettings] = useState<ExportSettings>(DEFAULT_EXPORT_SETTINGS);
 
@@ -194,14 +200,71 @@ export default function App() {
     };
   }, [exportedVideo]);
 
+  const pushUndoSnapshot = (snapshot: StudioDesignSettings) => {
+    setUndoStack((prev) => [...prev.slice(-29), snapshot]);
+    setRedoStack([]);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((r) => [design, ...r.slice(0, 29)]);
+    setDesign(previous);
+    setCompareOriginal(false);
+    showToast('تم التراجع عن آخر تعديل');
+  };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[0];
+    setRedoStack((prev) => prev.slice(1));
+    setUndoStack((u) => [...u.slice(-29), design]);
+    setDesign(next);
+    setCompareOriginal(false);
+    showToast('تمت إعادة التعديل');
+  };
+
+  // Global keyboard shortcuts for Undo / Redo (ignore while typing in inputs)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design, undoStack, redoStack]);
+
   const handleDesignPatch = (patch: Partial<StudioDesignSettings>) => {
     setCompareOriginal(false);
+    pushUndoSnapshot(design);
     setDesign((prev) => ({ ...prev, ...patch }));
   };
 
   const handleQuickAddFreeText = () => {
     const newLayer = createCustomTextLayer('اكتب النص الحر هنا', 'free');
     setCompareOriginal(false);
+    pushUndoSnapshot(design);
     setDesign((prev) => ({ ...prev, customTexts: [...prev.customTexts, newLayer] }));
     setSelectedFreeTextId(newLayer.id);
     setStep(2);
@@ -379,7 +442,7 @@ export default function App() {
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-colors duration-200">
       {/* Top Bar Contract: Brand wordmark — 3 clean step nav links — 1 primary action (+ quiet utility icons) */}
-      <header className="sticky top-0 lg:static shrink-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
+      <header className="studio-header-bg sticky top-0 lg:static shrink-0 z-30 border-b border-[var(--border-subtle)] backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6">
           {/* Zone 1: Single-line brand title */}
           <a
@@ -393,36 +456,70 @@ export default function App() {
             منصة فيديوهات الحديث
           </a>
 
-          {/* Zone 2: Clean 3-step text navigation */}
+          {/* Zone 2: Prominent 3-step button navigation */}
           <nav
             aria-label="خطوات التحرير"
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
+            className="hidden md:flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)]/80 p-1.5"
           >
             {stepsMeta.map((s) => {
               const active = step === s.id;
+              const completed = step > s.id;
               return (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => setStep(s.id)}
-                  className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
+                  aria-current={active ? 'step' : undefined}
+                  className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     active
-                      ? 'font-bold text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'border-[var(--gold)] bg-[var(--gold)] text-white dark:text-slate-950 shadow-sm'
+                      : completed
+                      ? 'border-[var(--gold)]/45 bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--gold)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 text-[var(--text-secondary)] hover:border-[var(--gold)]/60 hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <span className="tabular-nums ml-1 text-xs text-[var(--gold)]">{s.id}.</span>
-                  {s.label}
-                  {active && (
-                    <span className="absolute right-0 left-0 -bottom-[19px] h-0.5 bg-[var(--gold)]" />
-                  )}
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-bold tabular-nums ${
+                      active
+                        ? 'bg-white/25 text-white dark:bg-slate-950/20 dark:text-slate-950'
+                        : completed
+                        ? 'bg-[var(--gold-soft)] text-[var(--gold)]'
+                        : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {completed ? <Check className="h-3 w-3 stroke-[3]" /> : s.id}
+                  </span>
+                  <span>{s.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Theme + Drafts + Primary Export Action */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: Undo/Redo + Theme + Drafts + Primary Export Action */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="hidden sm:flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5">
+              <button
+                type="button"
+                disabled={undoStack.length === 0}
+                onClick={handleUndo}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--gold)] disabled:opacity-35 disabled:hover:bg-transparent transition-colors"
+                title="تراجع عن آخر تعديل (Ctrl+Z)"
+                aria-label="تراجع عن آخر تعديل"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={redoStack.length === 0}
+                onClick={handleRedo}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--gold)] disabled:opacity-35 disabled:hover:bg-transparent transition-colors"
+                title="إعادة التعديل (Ctrl+Y)"
+                aria-label="إعادة التعديل"
+              >
+                <Redo2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setDraftsOpen(true)}
@@ -477,21 +574,39 @@ export default function App() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Mobile step switcher */}
-            <div className="flex md:hidden items-center gap-1 rounded-lg bg-[var(--bg-muted)] p-1">
-              {stepsMeta.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setStep(s.id)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap ${
-                    step === s.id
-                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm'
-                      : 'text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {s.id}. {s.label.split(' ')[0]}
-                </button>
-              ))}
+            <div className="flex md:hidden items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-1">
+              {stepsMeta.map((s) => {
+                const active = step === s.id;
+                const completed = step > s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setStep(s.id)}
+                    aria-current={active ? 'step' : undefined}
+                    className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all ${
+                      active
+                        ? 'border-[var(--gold)] bg-[var(--gold)] text-white dark:text-slate-950 shadow-sm'
+                        : completed
+                        ? 'border-[var(--gold)]/45 bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                        : 'border-transparent bg-[var(--bg-elevated)]/70 text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-4 w-4 items-center justify-center rounded text-[10px] font-bold tabular-nums ${
+                        active
+                          ? 'bg-white/25 text-white dark:bg-slate-950/20 dark:text-slate-950'
+                          : completed
+                          ? 'bg-[var(--gold-soft)] text-[var(--gold)]'
+                          : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {completed ? <Check className="h-2.5 w-2.5 stroke-[3]" /> : s.id}
+                    </span>
+                    <span>{s.label.split(' ')[0]}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {step === 2 && (
@@ -583,6 +698,7 @@ export default function App() {
                 design={design}
                 onChange={handleDesignPatch}
                 onResetDesign={() => {
+                  pushUndoSnapshot(design);
                   setDesign(DEFAULT_DESIGN_SETTINGS);
                   setSelectedFreeTextId(null);
                   setCompareOriginal(false);
@@ -598,6 +714,10 @@ export default function App() {
                 onTogglePreviewOutro={() => {
                   setCompareOriginal(false);
                   setPreviewOutroMode((v) => !v);
+                }}
+                onEnsureOutroPreview={() => {
+                  setCompareOriginal(false);
+                  setPreviewOutroMode(true);
                 }}
                 onExtendDuration={(extraSec) => {
                   setExportSettings((prev) => {
@@ -639,11 +759,31 @@ export default function App() {
 
           {/* Completely Locked Live Video Preview Column (Left side in RTL) */}
           <aside className="lg:col-span-5 xl:col-span-4 lg:h-full lg:overflow-hidden flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm">
-            <div className="mb-2 shrink-0 flex items-center justify-between px-0.5 text-xs">
-              <span className="font-bold text-[var(--text-primary)]">معاينة الفيديو الحية</span>
-              <span className="text-[var(--text-muted)] tabular-nums">
-                {design.aspectRatio} · {exportSettings.durationSec}ث
-              </span>
+            <div className="mb-2 shrink-0 flex items-center justify-between gap-2 px-0.5 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-bold text-[var(--text-primary)] whitespace-nowrap">معاينة الفيديو</span>
+                <span className="text-[11px] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                  {exportSettings.durationSec}ث
+                </span>
+              </div>
+              {/* Quick Aspect Ratio Switcher */}
+              <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5" dir="ltr">
+                {(['9:16', '1:1', '16:9'] as AspectRatio[]).map((ratio) => (
+                  <button
+                    key={ratio}
+                    type="button"
+                    onClick={() => handleDesignPatch({ aspectRatio: ratio })}
+                    className={`rounded px-2 py-0.5 text-[10px] font-bold transition-all tabular-nums cursor-pointer ${
+                      design.aspectRatio === ratio
+                        ? 'bg-[var(--gold)] text-white dark:text-slate-950 shadow-sm'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                    title={`تغيير المقاس إلى ${ratio}`}
+                  >
+                    {ratio}
+                  </button>
+                ))}
+              </div>
             </div>
             <VideoPreview
               hadith={activeContent}

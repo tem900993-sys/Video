@@ -330,7 +330,17 @@ export interface StudioDesignSettings {
   frameStyle: FrameStyle;
   frameColor: string;
   frameOpacity: number;
+  frameShimmer?: boolean;
+  animateDivider?: boolean;
   accentColor: string;
+}
+
+export interface StudioThemePreset {
+  id: string;
+  name: string;
+  desc: string;
+  swatchColors: [string, string, string];
+  patch: Partial<StudioDesignSettings>;
 }
 
 export type AiVoiceId = 'Charon' | 'Fenrir' | 'Puck' | 'Kore' | 'Zephyr';

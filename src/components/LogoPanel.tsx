@@ -12,6 +12,7 @@ import {
   LogoSettings,
   LogoShape,
 } from '../types/studio';
+import { CollapsibleSection } from './CollapsibleSection';
 
 interface LogoPanelProps {
   logo: LogoSettings;
@@ -192,6 +193,13 @@ export const LogoPanel: React.FC<LogoPanelProps> = ({ logo, onChange }) => {
             </button>
           </div>
 
+          {/* Position, Size, Opacity & Rotation */}
+          <CollapsibleSection
+            title="الموضع السريع، الحجم، والتدوير"
+            subtitle="شبكة 9 نقاط ارتكاز مع إزاحة دقيقة X / Y"
+            defaultOpen={true}
+            badge={`${logo.size}px`}
+          >
           {/* 9-Point Position Anchor */}
           <div className="flex flex-col gap-2">
             <label className="text-xs font-bold text-[var(--text-primary)]">
@@ -304,7 +312,13 @@ export const LogoPanel: React.FC<LogoPanelProps> = ({ logo, onChange }) => {
               />
             </div>
           </div>
+          </CollapsibleSection>
 
+          <CollapsibleSection
+            title="شكل وقص الشعار وفلتر الألوان"
+            subtitle="دائري، مربع، ناعم الزوايا، أو تحويل لوني ذهبي/أبيض"
+            defaultOpen={false}
+          >
           {/* Shape / Clipping & Radius */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
@@ -390,7 +404,13 @@ export const LogoPanel: React.FC<LogoPanelProps> = ({ logo, onChange }) => {
               ))}
             </div>
           </div>
+          </CollapsibleSection>
 
+          <CollapsibleSection
+            title="الإطار والظل وخلفية الشعار"
+            subtitle="حدود ملونة، ظل ناعم، وقاعدة خلفية خلف اللوكو"
+            defaultOpen={false}
+          >
           {/* Border & Shadow */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
             <div className="flex flex-col gap-2">
@@ -507,6 +527,7 @@ export const LogoPanel: React.FC<LogoPanelProps> = ({ logo, onChange }) => {
               </div>
             )}
           </div>
+          </CollapsibleSection>
         </div>
       )}
     </div>

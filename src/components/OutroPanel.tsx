@@ -28,6 +28,7 @@ import {
   OutroSettings,
   OutroTransition,
 } from '../types/studio';
+import { CollapsibleSection } from './CollapsibleSection';
 
 interface OutroPanelProps {
   outro: OutroSettings;
@@ -145,18 +146,17 @@ export const OutroPanel: React.FC<OutroPanelProps> = ({
       </div>
 
       {/* Section 1: Duration & Timing Counters */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-            <Clock className="h-3.5 w-3.5 text-[var(--gold)]" />
-            <span>المدة والعدادات الزمنية للخاتمة</span>
-          </div>
-          <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
-            {outro.enabled
-              ? `تظهر من الثانية ${outroStartSec.toFixed(1)} إلى ${durationSec.toFixed(1)}`
-              : 'فعّل الخاتمة لإدراجها في نهاية الفيديو'}
-          </span>
-        </div>
+      <CollapsibleSection
+        title="المدة والعدادات الزمنية للخاتمة"
+        subtitle={
+          outro.enabled
+            ? `تظهر من الثانية ${outroStartSec.toFixed(1)} إلى ${durationSec.toFixed(1)}`
+            : 'فعّل الخاتمة لإدراجها في نهاية الفيديو'
+        }
+        icon={<Clock className="h-3.5 w-3.5" />}
+        badge={`${outro.durationSec.toFixed(1)} ث`}
+        defaultOpen={true}
+      >
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
@@ -215,25 +215,27 @@ export const OutroPanel: React.FC<OutroPanelProps> = ({
             <span>إضافة +{Math.round(outro.durationSec)} ث للفيديو</span>
           </button>
         </div>
-      </div>
+      </CollapsibleSection>
 
       {/* Section 2: Attached Logo Controls inside Outro */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-            <ImagePlus className="h-3.5 w-3.5 text-[var(--gold)]" />
-            <span>الشعار المرفق (اللوكو) في الخاتمة</span>
-          </div>
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+      <CollapsibleSection
+        title="الشعار المرفق (اللوكو) في الخاتمة"
+        subtitle="التحكم بالحجم، القص، الإطار، والتوهج وحركة الظهور"
+        icon={<ImagePlus className="h-3.5 w-3.5" />}
+        badge={outro.showLogo ? 'ظاهر' : 'مخفي'}
+        defaultOpen={false}
+        headerExtra={
+          <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
             <input
               type="checkbox"
               checked={outro.showLogo}
               onChange={(e) => onChange({ showLogo: e.target.checked })}
               className="accent-[var(--gold)]"
             />
-            <span>إظهار اللوكو</span>
+            <span>إظهار</span>
           </label>
-        </div>
+        }
+      >
 
         {/* Attached logo preview + upload button */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
@@ -430,14 +432,15 @@ export const OutroPanel: React.FC<OutroPanelProps> = ({
             </div>
           </div>
         )}
-      </div>
+      </CollapsibleSection>
 
       {/* Section 3: Transitions, Background & Special Outro Effects */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-          <Sparkles className="h-3.5 w-3.5 text-[var(--gold)]" />
-          <span>المؤثرات الخاصة، الانتقال، والخلفية</span>
-        </div>
+      <CollapsibleSection
+        title="المؤثرات الخاصة، الانتقال، والخلفية"
+        subtitle="مؤثرات الخاتمة المتحركة، نوع الدخول، الخلفية، والإطار"
+        icon={<Sparkles className="h-3.5 w-3.5" />}
+        defaultOpen={false}
+      >
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
@@ -608,24 +611,26 @@ export const OutroPanel: React.FC<OutroPanelProps> = ({
             ))}
           </div>
         </div>
-      </div>
+      </CollapsibleSection>
 
       {/* Section 4: Outro Texts & Templates */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-            <Type className="h-3.5 w-3.5 text-[var(--gold)]" />
-            <span>نصوص وقوالب الخاتمة</span>
-          </div>
+      <CollapsibleSection
+        title="نصوص وقوالب الخاتمة"
+        subtitle="العنوان، النص الفرعي، زر الدعوة، والفاصل الزخرفي"
+        icon={<Type className="h-3.5 w-3.5" />}
+        defaultOpen={false}
+        headerExtra={
           <button
             type="button"
             onClick={handleReset}
             className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--gold)] transition-colors"
+            title="استعادة افتراضيات الخاتمة"
           >
             <RotateCcw className="h-3 w-3" />
-            <span>استعادة افتراضيات الخاتمة</span>
+            <span className="hidden sm:inline">افتراضي</span>
           </button>
-        </div>
+        }
+      >
 
         {/* Templates */}
         <div className="flex flex-wrap gap-1.5">
@@ -847,7 +852,7 @@ export const OutroPanel: React.FC<OutroPanelProps> = ({
             />
           )}
         </div>
-      </div>
+      </CollapsibleSection>
     </div>
   );
 };
